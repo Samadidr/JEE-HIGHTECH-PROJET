@@ -1,0 +1,56 @@
+/* Custom styles for Bibliotheque app */
+body {
+  background: #f6f8fa;
+  color: #212529;
+}
+.navbar-brand {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.card {
+  box-shadow: 0 6px 18px rgba(33,37,41,0.06);
+}
+.list-group-item {
+  background: #fff;
+}
+.badge {
+  font-size: 0.85em;
+}
+.container h2 {
+  font-weight: 600;
+}
+.btn-outline-success {
+  border-width: 1.5px;
+}
+/* small responsive tweaks */
+@media (max-width: 576px) {
+  .navbar-brand { font-size: 1rem; }
+}
+
+body {
+  background-color: #f8f9fa;
+}
+
+.navbar {
+  box-shadow: 0 1px 3px rgba(0,0,0,.15);
+}
+
+.card {
+  transition: box-shadow .2s;
+}
+
+.table > thead > tr > th {
+  font-size: .75rem;
+  letter-spacing: .05em;
+  padding: .75rem 1rem;
+}
+
+.table > tbody > tr > td {
+  padding: .85rem 1rem;
+  vertical-align: middle;
+}
+
+.badge {
+  font-weight: 500;
+  letter-spacing: .02em;
+}
