@@ -14,6 +14,7 @@ public class LivreServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String action = request.getParameter("action");
+        String query = request.getParameter("q");
 
         if ("edit".equals(action)) {
             String sid = request.getParameter("id");
@@ -33,7 +34,8 @@ public class LivreServlet extends HttpServlet {
             return;
         }
 
-        request.setAttribute("livres", service.getLivres());
+        request.setAttribute("q", query != null ? query : "");
+        request.setAttribute("livres", service.getLivres(query));
         request.getRequestDispatcher("livres.jsp").forward(request, response);
     }
 

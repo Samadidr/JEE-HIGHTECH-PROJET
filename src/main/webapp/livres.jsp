@@ -1,10 +1,23 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%@ page import="java.util.*, metier.Livre" %>
 <%@ include file="header.jspf" %>
 
 <div class="container">
     <h2 class="mb-4">Liste des livres</h2>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-8">
+        <form class="input-group" method="get" action="${pageContext.request.contextPath}/livres">
+          <input class="form-control" name="q" placeholder="Rechercher par titre ou auteur" value="${fn:escapeXml(param.q)}">
+          <button class="btn btn-outline-secondary" type="submit">Rechercher</button>
+        </form>
+      </div>
+      <div class="col-md-4 text-end">
+        <span class="badge bg-info text-dark">Résultats: ${fn:length(livres)}</span>
+      </div>
+    </div>
 
     <c:choose>
         <c:when test="${sessionScope.role == 'admin'}">

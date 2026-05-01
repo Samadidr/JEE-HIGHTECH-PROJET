@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 
-@WebFilter(urlPatterns = {"/livres", "/livres/*", "/emprunts", "/mesEmprunts", "/emprunts/*", "/mesEmprunts/*"})
+@WebFilter(urlPatterns = {"/livres", "/livres/*", "/emprunts", "/emprunts/*", "/mesEmprunts", "/mesEmprunts/*", "/admin/*"})
 public class SecurityFilter implements Filter {
 
     @Override

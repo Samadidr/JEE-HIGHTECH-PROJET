@@ -16,6 +16,13 @@ public class LivreService {
         return dao.getAll();
     }
 
+    public List<Livre> getLivres(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return dao.getAll();
+        }
+        return dao.search(keyword);
+    }
+
     public Livre getLivreById(int id) {
         return dao.getById(id);
     }

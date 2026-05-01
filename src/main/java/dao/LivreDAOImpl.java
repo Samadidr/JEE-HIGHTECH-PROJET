@@ -61,6 +61,43 @@ public class LivreDAOImpl implements LivreDAO {
         return liste;
     }
 
+    public List<Livre> search(String keyword) {
+        List<Livre> liste = new ArrayList<>();
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return getAll();
+        }
+        String sql = "SELECT * FROM livres WHERE titre LIKE ? OR auteur LIKE ?";
+        String pattern = "%" + keyword.trim() + "%";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            if (conn == null) {
+                System.out.println("[LivreDAOImpl] connexion null dans search()");
+                return liste;
+            }
+
+            ps.setString(1, pattern);
+            ps.setString(2, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Livre l = new Livre();
+                    l.setId(rs.getInt("id"));
+                    l.setTitre(rs.getString("titre"));
+                    l.setAuteur(rs.getString("auteur"));
+                    try {
+                        l.setDisponible(rs.getBoolean("disponible"));
+                    } catch (SQLException ex) {
+                        l.setDisponible(true);
+                    }
+                    liste.add(l);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return liste;
+    }
+
     public Livre getById(int id) {
         String sql = "SELECT * FROM livres WHERE id = ?";
         try (Connection conn = DBConnection.getConnection();
