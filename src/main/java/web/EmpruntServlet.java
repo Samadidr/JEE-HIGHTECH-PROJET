@@ -6,6 +6,7 @@ import jakarta.servlet.annotation.*;
 import java.io.IOException;
 import metier.EmpruntService;
 import metier.Emprunt;
+import util.ValidationUtil;
 
 @WebServlet(urlPatterns = {"/emprunts", "/mesEmprunts"})
 public class EmpruntServlet extends HttpServlet {
@@ -23,11 +24,8 @@ public class EmpruntServlet extends HttpServlet {
         }
 
         String username = (String) session.getAttribute("user");
-        // here we don't have user_id mapping; assume username->user_id mapping is handled externally
-        // For demo, let's require that user_id is stored in session as 'userId'
         Integer userId = (Integer) session.getAttribute("userId");
         if (userId == null) {
-            // fallback: you must set userId in session during login; show message
             request.setAttribute("error", "User ID non défini en session. Impossible de lister les emprunts.");
             request.getRequestDispatcher("mesEmprunts.jsp").forward(request, response);
             return;
@@ -39,7 +37,6 @@ public class EmpruntServlet extends HttpServlet {
             return;
         }
 
-        // default: forward to mesEmprunts
         response.sendRedirect(request.getContextPath() + "/mesEmprunts");
     }
 
@@ -54,7 +51,7 @@ public class EmpruntServlet extends HttpServlet {
 
         String action = request.getParameter("action");
 
-        // For emprunter, expect parameter 'livreId' and session 'userId'
+        // Pour emprunter, attendre les paramètres 'livreId' et 'userId' en session
         if ("emprunter".equals(action)) {
             Integer userId = (Integer) session.getAttribute("userId");
             if (userId == null) {
@@ -62,15 +59,20 @@ public class EmpruntServlet extends HttpServlet {
                 request.getRequestDispatcher("login.jsp").forward(request, response);
                 return;
             }
+
             String livreIdStr = request.getParameter("livreId");
-            if (livreIdStr != null) {
-                int livreId = Integer.parseInt(livreIdStr);
-                int id = service.emprunter(userId, livreId);
-                if (id > 0) {
-                    // success
-                } else {
-                    request.setAttribute("error", "Impossible d'emprunter (peut-être indisponible)");
-                }
+            if (!ValidationUtil.isValidId(livreIdStr)) {
+                request.setAttribute("error", "ID du livre invalide.");
+                response.sendRedirect(request.getContextPath() + "/livres");
+                return;
+            }
+
+            int livreId = Integer.parseInt(livreIdStr);
+            int id = service.emprunter(userId, livreId);
+            if (id > 0) {
+                System.out.println("[EmpruntServlet] ✅ Emprunt créé: userId=" + userId + ", livreId=" + livreId);
+            } else {
+                request.setAttribute("error", "Impossible d'emprunter (peut-être indisponible)");
             }
             response.sendRedirect(request.getContextPath() + "/mesEmprunts");
             return;
@@ -78,10 +80,15 @@ public class EmpruntServlet extends HttpServlet {
 
         if ("retourner".equals(action)) {
             String empruntIdStr = request.getParameter("empruntId");
-            if (empruntIdStr != null) {
-                int empruntId = Integer.parseInt(empruntIdStr);
-                service.retourner(empruntId);
+            if (!ValidationUtil.isValidId(empruntIdStr)) {
+                request.setAttribute("error", "ID d'emprunt invalide.");
+                response.sendRedirect(request.getContextPath() + "/mesEmprunts");
+                return;
             }
+
+            int empruntId = Integer.parseInt(empruntIdStr);
+            service.retourner(empruntId);
+            System.out.println("[EmpruntServlet] ✅ Emprunt retourné: id=" + empruntId);
             response.sendRedirect(request.getContextPath() + "/mesEmprunts");
             return;
         }

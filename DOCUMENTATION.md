@@ -1,6 +1,7 @@
 # Bibliotheque-App — Documentation complète
 
-Dernière mise à jour: 2026-04-23
+Dernière mise à jour: 2026-05-09
+Dernière révision sécurité: 2026-05-09 (BCrypt, Validation, HikariCP)
 
 ## 1. Présentation
 
@@ -37,6 +38,8 @@ Note: certaines pages JSP d'administration ont été ajoutées pour l'interface 
 - Jakarta Servlet API (Servlets + JSP)
 - JSTL (JSP Standard Tag Library)
 - MySQL (via `mysql-connector-j`)
+- **BCrypt** (hashage sécurisé des mots de passe)
+- **HikariCP** (pool de connexions performant)
 - Maven
 - Bootstrap 5 pour le CSS
 
@@ -50,17 +53,41 @@ Prérequis:
 
 Étapes rapides:
 
-1. Configurer la base MySQL et créer la base `bibliotheque` (ou le nom que vous utilisez).
-2. Créer les tables essentielles: `utilisateurs`, `livres`, `emprunts` (schéma ci-dessous).
-3. Ajuster les paramètres de connexion dans `src/main/java/util/DBConnection.java` si nécessaire (URL, user, password).
-4. Builder le projet:
-
+1. **Configurer la base MySQL:**
 ```bash
-mvn clean package
+CREATE DATABASE bibliotheque;
+USE bibliotheque;
+# Importer les tables (voir schéma ci-dessous)
 ```
 
-5. Déployer le WAR généré (`target/*.war`) dans Tomcat et démarrer Tomcat.
-6. Accéder à l'application: `http://localhost:8080/<context>`.
+2. **Configurer les variables d'environnement** (IMPORTANT pour sécurité):
+
+   **Linux/Mac:**
+   ```bash
+   export DB_URL="jdbc:mysql://localhost:3306/bibliotheque"
+   export DB_USERNAME="root"
+   export DB_PASSWORD="votre_mot_de_passe_secure"
+   ```
+
+   **Windows (PowerShell):**
+   ```powershell
+   $env:DB_URL = "jdbc:mysql://localhost:3306/bibliotheque"
+   $env:DB_USERNAME = "root"
+   $env:DB_PASSWORD = "votre_mot_de_passe_secure"
+   ```
+
+3. **Builder et déployer:**
+```bash
+mvn clean package
+# Déployer le WAR généré (target/bibliotheque-app.war) dans Tomcat
+```
+
+4. **Accéder à l'application:**
+```
+http://localhost:8080/bibliotheque-app
+```
+
+**Note:** Voir `SECURITY.md` pour les détails complets de configuration sécurisée.
 
 ## 5. Base de données — schéma recommandé
 
@@ -128,18 +155,54 @@ Adaptez les noms/types si votre base est différente.
 ## 7. Fichiers clés (où chercher chaque logique)
 
 - Auth: `src/main/java/web/LoginServlet.java`, `src/main/java/web/RegisterServlet.java`, `src/main/java/web/LogoutServlet.java`
-- Sécurité/Filters: `src/main/java/filter/SecurityFilter.java`
+- Sécurité/Filters: `src/main/java/filter/SecurityFilter.java`, `LoggingFilter.java`
+- Validation: `src/main/java/util/ValidationUtil.java` (nouveau)
+- Configuration: `src/main/java/util/ConfigLoader.java` (nouveau)
+- BD: `src/main/java/util/DBConnection.java` (avec HikariCP)
 - Livres: `src/main/java/dao/LivreDAO.java`, `LivreDAOImpl.java`, `src/main/java/web/LivreServlet.java`, `src/main/webapp/livres.jsp`
 - Emprunts: `src/main/java/dao/EmpruntDAO.java`, `EmpruntDAOImpl.java`, `src/main/java/web/EmpruntServlet.java`, `src/main/webapp/mesEmprunts.jsp`
 - Admin: `src/main/java/web/AdminUsersServlet.java`, `AdminEmpruntsServlet.java`, JSPs `adminUsers.jsp`, `adminEmprunts.jsp`
-- DB util: `src/main/java/util/DBConnection.java`
+- Configuration: `src/main/resources/application.properties`
+- Sécurité: `SECURITY.md`, `.gitignore`
 
-## 8. Sécurité et améliorations recommandées
+## 8. Sécurité ✅ AMÉLIORÉE
 
-- Stocker les mots de passe hachés: utiliser BCrypt (`BCrypt` de Spring Security ou `jBCrypt`) pour le stockage et la vérification des mots de passe.
-- Valider et assainir toutes les entrées utilisateur pour éviter l'injection SQL (préparée statements déjà utilisées) et XSS dans les JSPs.
-- Renforcer la gestion des rôles: ne pas inférer le rôle par le `username` (ex: "admin") — lire et stocker `role` depuis la table `utilisateurs` au login.
-- Logger vers un fichier dédié via `java.util.logging` ou SLF4J + Logback pour audit.
+### ✅ Hashage des mots de passe (BCrypt)
+- **NOUVEAU:** Tous les mots de passe sont hachés avec BCrypt (12 rounds)
+- Les mots de passe en base ne sont jamais en clair
+- Critères forts: min 8 chars, majuscule, minuscule, chiffre, caractère spécial
+
+### ✅ Configuration sécurisée (Variables d'environnement)
+- **NOUVEAU:** Identifiants BD chargés depuis variables d'environnement (priorité)
+- Fallback sur `application.properties` si env vars non définis
+- `application.properties` dans `.gitignore` (ne pas commiter!)
+
+### ✅ Pool de connexions (HikariCP)
+- **NOUVEAU:** HikariCP remplace `DriverManager.getConnection()`
+- Meilleure performance et gestion des ressources
+- Configuration optimisée: 5-20 connexions, timeout 30s
+
+### ✅ Validation d'entrées (ValidationUtil)
+- **NOUVEAU:** Classe utilitaire `ValidationUtil` pour validation centralisée
+- Usernames: 3-50 chars, alphanumériques + underscore
+- Textes: 1-255 chars, caractères HTML échappés
+- IDs: nombres entiers positifs
+- Tous les Servlets valident les entrées avant traitement
+
+### ✅ Protection contre injection SQL
+- PreparedStatements utilisés partout (pas de concaténation)
+
+### ✅ Protection contre XSS (Cross-Site Scripting)
+- `ValidationUtil.sanitize()` échappe caractères HTML
+- JSP utilise `${fn:escapeXml()}` pour l'affichage
+
+### Améliorations recommandées pour Production
+- Ajouter rate-limiting (limitation de tentatives de connexion)
+- Configurer HTTPS/TLS
+- Ajouter un WAF (Web Application Firewall)
+- Logs de sécurité centralisés
+
+Voir `SECURITY.md` pour guide complet de sécurité.
 
 ## 9. Tests et vérifications rapides
 

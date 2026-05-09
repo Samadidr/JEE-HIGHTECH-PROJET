@@ -9,7 +9,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
+import at.favre.lib.crypto.bcrypt.BCrypt;
 import util.DBConnection;
+import util.ValidationUtil;
 
 @WebServlet("/admin/users")
 public class AdminUsersServlet extends HttpServlet {
@@ -29,18 +31,35 @@ public class AdminUsersServlet extends HttpServlet {
         if ("create".equals(action)) {
             String username = request.getParameter("username");
             String password = request.getParameter("password");
-            if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()) {
-                error = "Le nom d'utilisateur et le mot de passe sont obligatoires.";
+
+            // Valider les entrées
+            if (!ValidationUtil.isValidUsername(username)) {
+                error = "Nom d'utilisateur invalide. Doit contenir 3-50 caractères alphanumériques ou underscore.";
+            } else if (!ValidationUtil.isValidPassword(password)) {
+                error = ValidationUtil.getPasswordRequirements();
             } else {
-                message = createUser(username.trim(), password.trim());
+                message = createUser(username.trim(), password);
             }
+
         } else if ("delete".equals(action)) {
             String sid = request.getParameter("id");
-            message = deleteUser(sid);
+            if (!ValidationUtil.isValidId(sid)) {
+                error = "Identifiant utilisateur invalide.";
+            } else {
+                message = deleteUser(sid);
+            }
+
         } else if ("changePassword".equals(action)) {
             String sid = request.getParameter("id");
             String newPassword = request.getParameter("newPassword");
-            message = changePassword(sid, newPassword);
+
+            if (!ValidationUtil.isValidId(sid)) {
+                error = "Identifiant utilisateur invalide.";
+            } else if (!ValidationUtil.isValidPassword(newPassword)) {
+                error = ValidationUtil.getPasswordRequirements();
+            } else {
+                message = changePassword(sid, newPassword);
+            }
         }
 
         if (error != null) {
@@ -75,6 +94,7 @@ public class AdminUsersServlet extends HttpServlet {
             }
 
         } catch (Exception e) {
+            System.err.println("[AdminUsersServlet] Erreur lors du chargement des utilisateurs: " + e.getMessage());
             e.printStackTrace();
         }
         request.setAttribute("users", users);
@@ -82,67 +102,90 @@ public class AdminUsersServlet extends HttpServlet {
     }
 
     private String createUser(String username, String password) {
+        // Hasher le mot de passe
+        String hashedPassword = BCrypt.withDefaults().hashToString(12, password.toCharArray());
+
         String sql = "INSERT INTO utilisateurs (username, password, role) VALUES (?, ?, ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, username);
-            ps.setString(2, password);
+            ps.setString(2, hashedPassword);
             ps.setString(3, "user");
             ps.executeUpdate();
+            System.out.println("[AdminUsersServlet] ✅ Utilisateur créé: " + username);
             return "Utilisateur ajouté avec succès.";
+
         } catch (SQLException ex) {
             if (ex.getMessage().toLowerCase().contains("duplicate")) {
+                System.out.println("[AdminUsersServlet] Tentative de création avec username existant: " + username);
                 return "Ce nom d'utilisateur existe déjà.";
             }
+            System.err.println("[AdminUsersServlet] Erreur SQL lors de la création: " + ex.getMessage());
             ex.printStackTrace();
             return "Erreur lors de la création de l'utilisateur.";
+
         } catch (Exception e) {
+            System.err.println("[AdminUsersServlet] Erreur lors de la création: " + e.getMessage());
             e.printStackTrace();
             return "Erreur interne lors de la création de l'utilisateur.";
         }
     }
 
     private String deleteUser(String sid) {
-        if (sid == null || sid.isEmpty()) {
-            return "Identifiant utilisateur manquant.";
-        }
         try {
             int id = Integer.parseInt(sid);
             String username = getUsernameById(id);
+
+            if (username == null) {
+                return "Utilisateur introuvable.";
+            }
+
             if ("admin".equals(username)) {
                 return "Le compte admin ne peut pas être supprimé.";
             }
+
             try (Connection conn = DBConnection.getConnection();
                  PreparedStatement ps = conn.prepareStatement("DELETE FROM utilisateurs WHERE id = ?")) {
                 ps.setInt(1, id);
                 int rows = ps.executeUpdate();
+                System.out.println("[AdminUsersServlet] ✅ Utilisateur supprimé: " + username);
                 return rows > 0 ? "Utilisateur supprimé." : "Utilisateur introuvable.";
             }
+
         } catch (NumberFormatException e) {
             return "Identifiant utilisateur invalide.";
         } catch (Exception e) {
+            System.err.println("[AdminUsersServlet] Erreur lors de la suppression: " + e.getMessage());
             e.printStackTrace();
             return "Erreur lors de la suppression de l'utilisateur.";
         }
     }
 
     private String changePassword(String sid, String newPassword) {
-        if (sid == null || sid.isEmpty() || newPassword == null || newPassword.trim().isEmpty()) {
-            return "L'identifiant et le nouveau mot de passe sont obligatoires.";
-        }
         try {
             int id = Integer.parseInt(sid);
+
+            // Hasher le nouveau mot de passe
+            String hashedPassword = BCrypt.withDefaults().hashToString(12, newPassword.toCharArray());
+
             try (Connection conn = DBConnection.getConnection();
                  PreparedStatement ps = conn.prepareStatement("UPDATE utilisateurs SET password = ? WHERE id = ?")) {
-                ps.setString(1, newPassword.trim());
+                ps.setString(1, hashedPassword);
                 ps.setInt(2, id);
                 int rows = ps.executeUpdate();
-                return rows > 0 ? "Mot de passe mis à jour." : "Utilisateur introuvable.";
+                if (rows > 0) {
+                    System.out.println("[AdminUsersServlet] ✅ Mot de passe changé pour l'utilisateur id=" + id);
+                    return "Mot de passe mis à jour.";
+                } else {
+                    return "Utilisateur introuvable.";
+                }
             }
+
         } catch (NumberFormatException e) {
             return "Identifiant utilisateur invalide.";
         } catch (Exception e) {
+            System.err.println("[AdminUsersServlet] Erreur lors du changement de password: " + e.getMessage());
             e.printStackTrace();
             return "Erreur lors de la mise à jour du mot de passe.";
         }
@@ -159,7 +202,7 @@ public class AdminUsersServlet extends HttpServlet {
                 }
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("[AdminUsersServlet] Erreur lors de la récupération du username: " + e.getMessage());
         }
         return null;
     }

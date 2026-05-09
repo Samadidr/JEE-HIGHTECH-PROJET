@@ -7,13 +7,21 @@ import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import at.favre.lib.crypto.bcrypt.BCrypt;
 import util.DBConnection;
+import util.ValidationUtil;
 
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        HttpSession session = request.getSession(false);
+        if (session != null && session.getAttribute("user") != null) {
+            response.sendRedirect(request.getContextPath() + "/livres");
+            return;
+        }
+        request.removeAttribute("error");
         request.getRequestDispatcher("login.jsp").forward(request, response);
     }
 
@@ -21,35 +29,41 @@ public class LoginServlet extends HttpServlet {
             throws ServletException, IOException {
         String username = request.getParameter("username");
         String password = request.getParameter("password");
-        System.out.println("[LoginServlet] POST login attempt: user='" + username + "' pwd='" + (password != null ? "***" : "null") + "'");
 
-        // Vérifier dans la base de données table `utilisateurs`
-        String sql = "SELECT id, password FROM utilisateurs WHERE username = ?";
+        if (!ValidationUtil.isValidUsername(username)) {
+            request.setAttribute("error", "Nom d'utilisateur invalide");
+            request.getRequestDispatcher("login.jsp").forward(request, response);
+            return;
+        }
+
+        if (password == null || password.isEmpty()) {
+            request.setAttribute("error", "Le mot de passe est requis");
+            request.getRequestDispatcher("login.jsp").forward(request, response);
+            return;
+        }
+
+        System.out.println("[LoginServlet] Tentative de connexion: user='" + username + "'");
+
+        String sql = "SELECT id, password, role FROM utilisateurs WHERE username = ?";
         try (Connection conn = DBConnection.getConnection()) {
-            if (conn == null) {
-                System.out.println("[LoginServlet] DB connection is null");
-                request.setAttribute("error", "Erreur serveur: impossible de vérifier les identifiants");
-                request.getRequestDispatcher("login.jsp").forward(request, response);
-                return;
-            }
-
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, username);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         int uid = rs.getInt("id");
-                        String dbPass = rs.getString("password");
-                        if (dbPass != null && dbPass.equals(password)) {
+                        String hashedPassword = rs.getString("password");
+                        String role = rs.getString("role");
+                        if (role == null || role.isEmpty()) {
+                            role = "user";
+                        }
+
+                        if (hashedPassword != null && BCrypt.verifyer().verify(password.toCharArray(), hashedPassword).verified) {
                             HttpSession session = request.getSession();
                             session.setAttribute("user", username);
                             session.setAttribute("userId", uid);
-                            // set role: admin user has role 'admin', others 'user'
-                            String role = "user";
-                            if ("admin".equals(username)) role = "admin";
                             session.setAttribute("role", role);
-                            System.out.println("[LoginServlet] authentication successful for user='" + username + "' id=" + uid);
-                            // Forward to /livres (keeps request and allows servlet to render list)
-                            request.getRequestDispatcher("/livres").forward(request, response);
+                            System.out.println("[LoginServlet] ✅ Connexion réussie pour user='" + username + "' (id=" + uid + ", role=" + role + ")");
+                            response.sendRedirect(request.getContextPath() + "/livres");
                             return;
                         }
                     }
@@ -57,13 +71,13 @@ public class LoginServlet extends HttpServlet {
             }
 
         } catch (Exception e) {
+            System.err.println("[LoginServlet] ❌ Erreur serveur: " + e.getMessage());
             e.printStackTrace();
             request.setAttribute("error", "Erreur serveur lors de la connexion à la base");
             request.getRequestDispatcher("login.jsp").forward(request, response);
             return;
         }
 
-        System.out.println("[LoginServlet] authentication FAILED for user='" + username + "'");
         request.setAttribute("error", "Identifiants invalides");
         request.getRequestDispatcher("login.jsp").forward(request, response);
     }

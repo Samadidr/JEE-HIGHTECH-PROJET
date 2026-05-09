@@ -17,12 +17,13 @@
 
     <table class="table table-striped">
         <thead>
-            <tr><th>Livre ID</th><th>Date emprunt</th><th>Date retour</th><th>Action</th></tr>
+            <tr><th>Titre</th><th>Auteur</th><th>Date emprunt</th><th>Date retour</th><th>Action</th></tr>
         </thead>
         <tbody>
         <% for (Emprunt e : emprunts) { %>
             <tr>
-                <td><%= e.getLivreId() %></td>
+                <td><%= e.getTitreLivre() %></td>
+                <td><%= e.getAuteurLivre() %></td>
                 <td><%= e.getDateEmprunt() %></td>
                 <td><%= e.getDateRetour() != null ? e.getDateRetour() : "-" %></td>
                 <td>

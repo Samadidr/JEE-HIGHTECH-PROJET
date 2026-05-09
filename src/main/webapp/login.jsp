@@ -14,7 +14,7 @@
           <p class="text-muted small">Accédez à votre espace bibliothèque</p>
         </div>
 
-        <% String error = (String) request.getAttribute("error"); if (error != null) { %>
+        <% String error = (String) request.getAttribute("error"); if (error != null && "POST".equals(request.getMethod())) { %>
           <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-circle me-1"></i><%= error %></div>
         <% } %>
 

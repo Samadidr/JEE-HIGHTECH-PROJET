@@ -8,6 +8,8 @@ public class Emprunt {
     private int livreId;
     private Date dateEmprunt;
     private Date dateRetour;
+    private String titreLivre;
+    private String auteurLivre;
 
     public Emprunt() {}
 
@@ -30,4 +32,10 @@ public class Emprunt {
 
     public Date getDateRetour() { return dateRetour; }
     public void setDateRetour(Date dateRetour) { this.dateRetour = dateRetour; }
+
+    public String getTitreLivre() { return titreLivre; }
+    public void setTitreLivre(String titreLivre) { this.titreLivre = titreLivre; }
+
+    public String getAuteurLivre() { return auteurLivre; }
+    public void setAuteurLivre(String auteurLivre) { this.auteurLivre = auteurLivre; }
 }

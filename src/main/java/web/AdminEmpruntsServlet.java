@@ -39,7 +39,10 @@ public class AdminEmpruntsServlet extends HttpServlet {
                 emprunts.add(m);
             }
 
+            System.out.println("[AdminEmpruntsServlet] Chargé " + emprunts.size() + " emprunts");
+
         } catch (Exception e) {
+            System.err.println("[AdminEmpruntsServlet] Erreur lors du chargement des emprunts: " + e.getMessage());
             e.printStackTrace();
         }
 

@@ -5,6 +5,7 @@ import jakarta.servlet.http.*;
 import jakarta.servlet.annotation.*;
 import java.io.IOException;
 import metier.*;
+import util.ValidationUtil;
 
 @WebServlet("/livres")
 public class LivreServlet extends HttpServlet {
@@ -16,19 +17,26 @@ public class LivreServlet extends HttpServlet {
         String action = request.getParameter("action");
         String query = request.getParameter("q");
 
+        // Valider la query pour éviter les injections
+        if (query != null) {
+            query = ValidationUtil.sanitize(query);
+        }
+
         if ("edit".equals(action)) {
             String sid = request.getParameter("id");
-            if (sid != null) {
+            if (ValidationUtil.isValidId(sid)) {
                 int id = Integer.parseInt(sid);
                 request.setAttribute("livre", service.getLivreById(id));
                 request.getRequestDispatcher("editLivre.jsp").forward(request, response);
                 return;
             }
+
         } else if ("delete".equals(action)) {
             String sid = request.getParameter("id");
-            if (sid != null) {
+            if (ValidationUtil.isValidId(sid)) {
                 int id = Integer.parseInt(sid);
                 service.supprimerLivre(id);
+                System.out.println("[LivreServlet] ✅ Livre supprimé: id=" + id);
             }
             response.sendRedirect("livres");
             return;
@@ -46,15 +54,34 @@ public class LivreServlet extends HttpServlet {
         String titre = request.getParameter("titre");
         String auteur = request.getParameter("auteur");
 
-        if (idStr != null && !idStr.isEmpty()) {
-            // update
+        // Valider les entrées
+        if (!ValidationUtil.isValidText(titre)) {
+            request.setAttribute("error", "Titre invalide");
+            request.getRequestDispatcher("livres.jsp").forward(request, response);
+            return;
+        }
+
+        if (!ValidationUtil.isValidText(auteur)) {
+            request.setAttribute("error", "Auteur invalide");
+            request.getRequestDispatcher("livres.jsp").forward(request, response);
+            return;
+        }
+
+        titre = ValidationUtil.sanitize(titre);
+        auteur = ValidationUtil.sanitize(auteur);
+
+        if (idStr != null && !idStr.isEmpty() && ValidationUtil.isValidId(idStr)) {
+            // Modification
             int id = Integer.parseInt(idStr);
             Livre l = new Livre(titre, auteur);
             l.setId(id);
             service.modifierLivre(l);
+            System.out.println("[LivreServlet] ✅ Livre modifié: id=" + id);
+
         } else {
-            // create
+            // Création
             service.ajouterLivre(new Livre(titre, auteur));
+            System.out.println("[LivreServlet] ✅ Livre ajouté");
         }
 
         response.sendRedirect("livres");

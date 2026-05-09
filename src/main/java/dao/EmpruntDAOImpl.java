@@ -104,29 +104,29 @@ public class EmpruntDAOImpl implements EmpruntDAO {
         }
     }
 
-    public List<Emprunt> getEmpruntsByUser(int userId) {
-        List<Emprunt> list = new ArrayList<>();
-        String sql = "SELECT * FROM emprunts WHERE utilisateur_id = ? ORDER BY date_emprunt DESC";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            if (conn == null) return list;
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Emprunt e = new Emprunt();
-                    e.setId(rs.getInt("id"));
-                    e.setUserId(rs.getInt("utilisateur_id"));
-                    e.setLivreId(rs.getInt("livre_id"));
-                    e.setDateEmprunt(rs.getDate("date_emprunt"));
-                    e.setDateRetour(rs.getDate("date_retour"));
-                    list.add(e);
-                }
+   public List<Emprunt> getEmpruntsByUser(int userId) {
+    List<Emprunt> list = new ArrayList<>();
+    String sql = "SELECT e.*, l.titre, l.auteur FROM emprunts e JOIN livres l ON e.livre_id = l.id WHERE e.utilisateur_id = ? ORDER BY e.date_emprunt DESC";
+    try (Connection conn = DBConnection.getConnection();
+         PreparedStatement ps = conn.prepareStatement(sql)) {
+        if (conn == null) return list;
+        ps.setInt(1, userId);
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Emprunt e = new Emprunt();
+                e.setId(rs.getInt("id"));
+                e.setUserId(rs.getInt("utilisateur_id"));
+                e.setLivreId(rs.getInt("livre_id"));
+                e.setDateEmprunt(rs.getDate("date_emprunt"));
+                e.setDateRetour(rs.getDate("date_retour"));
+                e.setTitreLivre(rs.getString("titre"));
+                e.setAuteurLivre(rs.getString("auteur"));
+                list.add(e);
             }
-
-        } catch (Exception e) {
-            e.printStackTrace();
         }
-        return list;
+    } catch (Exception e) {
+        e.printStackTrace();
     }
+    return list;
+}
 }

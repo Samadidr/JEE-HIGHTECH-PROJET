@@ -18,6 +18,10 @@
               <label class="form-label">Mot de passe</label>
               <input class="form-control" type="password" name="password" required>
             </div>
+            <div class="mb-3">
+              <label class="form-label">Confirmer mot de passe</label>
+              <input class="form-control" type="password" name="password_confirm" required>
+            </div>
             <button class="btn btn-primary" type="submit">S'inscrire</button>
           </form>
         </div>
@@ -25,5 +29,5 @@
     </div>
   </div>
 </div>
- 
+
 <%@ include file="footer.jspf" %>
